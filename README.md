@@ -18,14 +18,14 @@ This repository holds the scripts, OpenRC services and documentation used to bri
 | DHCP, internet | ✅ Working | `dhcpcd` on `wlan0` only |
 | Tailscale | ✅ Working | Alpine 1.76.6; `iptables-legacy`, `--netfilter-mode=off` |
 | zram swap | ✅ Working | Kernel lacks zram; staging driver built as a module (LZO) |
-| microSD | ✅ Working | A "999 GB" fake card held ~3.7 GB; formatted 3.4 GB ext4 ([docs/storage.md](docs/storage.md)) |
+| microSD | ⚠️ Experimental | The replacement counterfeit card has 289 MiB available; do not use it for important data ([docs/storage.md](docs/storage.md)) |
 | Screen | ✅ Working | No fbcon in kernel; a Python renderer mirrors tmux to `/dev/fb0` |
 | GPU (Mali-400 MP2) | 👀 Monitor only | `gputop` reads usage from debugfs; no compute API |
 | Local LLM | ✅ Working | llama.cpp static ARMv7 NEON; SmolLM2-135M ≈ 11 tok/s |
 | uv | ✅ Working | Official armv7 musl build |
 | Bun | ❌ Not possible | No 32-bit ARM builds; QEMU user mode crashes on this kernel |
 | Bluetooth | 🚧 Partial | `hci_uart` builds and loads; SC2331 PSKEY/attach not done |
-| Docker / Coolify | 🚧 Not yet | Kernel lacks namespaces, memcg, veth, overlayfs ([docs/monitoring-and-coolify.md](docs/monitoring-and-coolify.md)) |
+| Docker / Coolify | 🧪 Docker tested; Coolify unverified | An experimental kernel ran an ARMv7 container without networking using `vfs`; see [the kernel repository](https://github.com/luis-ota/sm-t280-kernel). Coolify ARMv7 support remains a separate blocker. |
 
 ## Hardware
 

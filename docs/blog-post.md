@@ -2,6 +2,10 @@
 
 *How an old Galaxy Tab A 7.0 (SM-T280) went from "ERROR: root partition not found" to Wi-Fi, Tailscale, zram, a live terminal on its screen and a local LLM, and everything that broke on the way.*
 
+> **Update — the kernel experiment:** After the events below, an experimental rebuilt kernel booted on the tablet with Wi-Fi, USB SSH and zram working. Docker 27.3.1 ran an Alpine ARMv7 container using `vfs` and `--network none`. Container networking and Coolify remain unverified, and the old kernel and OS are not appropriate for untrusted workloads. The build notes and recovery caveats are in [sm-t280-kernel](https://github.com/luis-ota/sm-t280-kernel).
+>
+> **Storage correction:** The sparse tests described below did not establish a reliable capacity for the first counterfeit card. A replacement card failed tests at higher offsets; a single sequential write/read verified its first 384 MiB, and a smaller ext4 partition currently provides about 289 MiB. Neither test guarantees future integrity. The camera photos on the replacement card were backed up and checksummed before destructive testing.
+
 ---
 
 ## The starting point

@@ -1,6 +1,8 @@
 # microSD (and counterfeit cards)
 
-The card used during this project reported **999 GB**, named `APPSD`. It is a ~3.7 GB card with a forged capacity: writes beyond the real size are silently discarded.
+The first card reported **999 GB**, named `APPSD`. Sparse tests suggested a much smaller capacity, but did not establish a reliable usable size. It was replaced by another suspect card advertising 7.65 GiB.
+
+The replacement card failed sparse checks at and above 512 MiB. A single sequential write and read of its first 384 MiB matched SHA-256; a partition ending at 320 MiB was formatted and mounted, leaving about 289 MiB available. This is not a guarantee of future integrity. Its camera files were copied and checksum-verified before destructive tests. Never keep the only copy of important data on this card.
 
 ## Measuring the real capacity
 
@@ -16,11 +18,11 @@ doas env OFFSETS="0 2048 3072 3584 3712 3840 4096" sh tools/sd-capacity-probe.sh
 
 **Destructive:** it overwrites data at those offsets.
 
-The boundary was not stable between runs (4096 MiB passed once, failed later; the last stable good block was 3712 MiB). Cheap counterfeit cards behave like this, so leave a margin and keep nothing important on them.
+The boundary was not stable between runs (4096 MiB passed once and failed later). Sparse samples cannot verify the intervening space or establish a safe capacity; even a full sequential pass cannot guarantee future reliability.
 
 ## Formatting
 
-`tools/sd-format.sh SIZE_MIB [OWNER]` partitions up to `SIZE_MIB`, verifies the last 16 MiB of the partition, and formats ext4 **without** `metadata_csum`, `metadata_csum_seed`, `64bit` and `orphan_file`. Modern `mkfs.ext4` enables those by default, and Linux 3.10 cannot use them.
+`tools/sd-format.sh SIZE_MIB [OWNER]` partitions up to `SIZE_MIB`, checks the last 16 MiB of the partition, and formats ext4 without `metadata_csum`, `metadata_csum_seed`, `64bit` and `orphan_file`. The tail check alone does not establish integrity for the whole partition. Review the script and device identity before using it; it destroys card data and changes `/etc/fstab`.
 
 ```sh
 doas sh tools/sd-format.sh 3584 user
