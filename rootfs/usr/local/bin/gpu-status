@@ -1,0 +1,17 @@
+#!/bin/sh
+# One-line Mali-400 status for the tmux status bar: usage and clock.
+p=/sys/module/mali/parameters
+u=/sys/kernel/debug/mali0/utilization_gp_pp
+util=$(cat "$u" 2>/dev/null || doas -n cat "$u" 2>/dev/null)
+usage=""
+[ -n "$util" ] && usage=" $((util * 100 / 256))%"
+cur=$(cat "$p/gpu_freq_cur" 2>/dev/null)
+case "$cur" in
+    ''|0|-1) echo "GPU${usage:- n/a} idle"; exit 0 ;;
+esac
+if [ "$cur" -lt 100 ] 2>/dev/null; then
+    khz=$(awk -v i="$cur" '$1 == i {print $2}' "$p/gpu_freq_list")
+else
+    khz=$cur
+fi
+echo "GPU${usage} $(( ${khz:-0} / 1000 ))MHz"

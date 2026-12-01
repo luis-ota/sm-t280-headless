@@ -1,0 +1,29 @@
+#!/sbin/openrc-run
+
+description="Compressed RAM swap (zram, LZO) for the legacy 3.10 kernel"
+
+depend() {
+    after localmount
+}
+
+start() {
+    ebegin "Activating zram swap"
+    if [ ! -e /sys/block/zram0 ]; then
+        insmod /lib/modules/3.10.108/extra/zram.ko num_devices=1 || return 1
+    fi
+    if ! grep -q '^/dev/zram0 ' /proc/swaps; then
+        mem_kb=$(awk '/^MemTotal:/{print $2}' /proc/meminfo)
+        echo $((mem_kb * 1024 * 3 / 4)) > /sys/block/zram0/disksize || return 1
+        mkswap /dev/zram0 >/dev/null && swapon -p 100 /dev/zram0 || return 1
+    fi
+    sysctl -q -w vm.swappiness=100
+    eend 0
+}
+
+stop() {
+    ebegin "Deactivating zram swap"
+    swapoff /dev/zram0 2>/dev/null
+    echo 1 > /sys/block/zram0/reset 2>/dev/null
+    rmmod zram 2>/dev/null
+    eend 0
+}

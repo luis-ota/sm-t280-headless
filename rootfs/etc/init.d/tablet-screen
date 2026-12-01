@@ -1,0 +1,30 @@
+#!/sbin/openrc-run
+
+name="Tablet screen"
+description="Show the shared tmux session on the display"
+
+# Set tablet_user in /etc/conf.d/tablet-screen (default: user).
+: "${tablet_user:=user}"
+
+command="/usr/bin/uv"
+command_args="run --offline --no-project --python /usr/bin/python3 /usr/local/lib/tablet-screen/tmux-screen.py"
+command_user="${tablet_user}:video"
+command_background="yes"
+pidfile="/run/tablet-screen.pid"
+output_log="/var/log/tablet-screen.log"
+error_log="/var/log/tablet-screen.log"
+export HOME="/home/${tablet_user}"
+# Never compete with real work (e.g. llama.cpp) for CPU.
+export SSD_NICELEVEL=19
+
+depend() {
+    after localmount msm-fb-refresher
+}
+
+start_pre() {
+    # Stop the boot splash so it does not keep the framebuffer.
+    killall pbsplash 2>/dev/null || true
+    checkpath --file --mode 0640 --owner "${tablet_user}:${tablet_user}" /var/log/tablet-screen.log
+    # Create the shared session that SSH logins and the display both attach to.
+    su -s /bin/sh "${tablet_user}" -c 'cd ~ && tmux has-session -t main 2>/dev/null || tmux new-session -d -s main' || true
+}

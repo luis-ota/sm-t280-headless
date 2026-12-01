@@ -1,0 +1,33 @@
+#!/bin/sh
+# Live Mali-400 monitor: usage, clock, active cores, GPU memory.
+# Usage values from the Utgard driver are on a 0-256 scale.
+set -u
+d=/sys/kernel/debug/mali0
+p=/sys/module/mali/parameters
+[ "$(id -u)" -eq 0 ] || exec doas "$0" "$@"
+grep -q ' /sys/kernel/debug debugfs' /proc/mounts || mount -t debugfs none /sys/kernel/debug
+interval=${1:-1}
+pct() { echo $(( ${1:-0} * 100 / 256 )); }
+bar() {
+    n=$(( $1 / 5 )); i=0; s=""
+    while [ $i -lt 20 ]; do
+        if [ $i -lt $n ]; then s="$s#"; else s="$s."; fi
+        i=$((i + 1))
+    done
+    printf '%s' "$s"
+}
+while :; do
+    total=$(pct "$(cat $d/utilization_gp_pp)")
+    gp=$(pct "$(cat $d/utilization_gp)")
+    pp=$(pct "$(cat $d/utilization_pp)")
+    freq=$(/usr/local/bin/gpu-status)
+    cores="$(cat $d/pp/num_cores_enabled)/$(cat $d/pp/num_cores_total)"
+    mem=$(awk -F: '/Mali mem usage/ {print $2}' $d/gpu_memory | tr -d ' ')
+    clear
+    printf 'Mali-400 MP2   %s   pixel cores %s   (q to quit: Ctrl-C)\n\n' "$freq" "$cores"
+    printf 'Total  [%s] %3d%%\n' "$(bar "$total")" "$total"
+    printf 'GP     [%s] %3d%%   geometry\n' "$(bar "$gp")" "$gp"
+    printf 'PP     [%s] %3d%%   pixel\n\n' "$(bar "$pp")" "$pp"
+    printf 'GPU memory in use: %s KiB\n' "$(( ${mem:-0} / 1024 ))"
+    sleep "$interval"
+done

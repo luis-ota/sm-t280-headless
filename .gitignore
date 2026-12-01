@@ -1,0 +1,18 @@
+# Never commit device-specific or proprietary data.
+factory-backup/
+private/
+*.img
+*.pit
+*.gguf
+*.ko
+*.apk
+known_hosts
+*.log
+__pycache__/
+# Build trees and third-party checkouts
+work*/
+build-out/
+kernel-reference/
+pmaports/
+pmbootstrap-legacy/
+llama.cpp/

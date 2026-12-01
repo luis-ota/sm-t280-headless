@@ -1,0 +1,37 @@
+#!/sbin/openrc-run
+
+description="Initialize the Samsung SM-T280 SC2331 wireless chip"
+
+depend() {
+    need localmount
+    after bootmisc
+    before wpa_supplicant
+}
+
+start() {
+    ebegin "Initializing SC2331 Wi-Fi"
+    local base=/usr/local/lib/sm-t280-wcn
+    mkdir -p /run/sm-t280-wcn /data/misc/wifi
+    chmod 700 /data/misc/wifi
+    cp "$base/private/wcn/factory-mac.txt" /data/misc/wifi/wifimac.txt || return 1
+    chmod 600 /data/misc/wifi/wifimac.txt
+    if [ ! -d /sys/class/net/wlan0 ]; then
+        uv run --offline --no-project --python /usr/bin/python3 \
+            "$base/wcn-loader.py" --apply > /run/sm-t280-wcn/boot.log 2>&1
+        local result=$?
+        if [ "$result" -ne 0 ]; then
+            eend "$result" "See /run/sm-t280-wcn/boot.log"
+            return "$result"
+        fi
+    fi
+    iw dev wlan0 set type managed && ip link set wlan0 up
+    eend $?
+}
+
+stop() {
+    ebegin "Stopping SC2331 Wi-Fi"
+    uv run --offline --no-project --python /usr/bin/python3 \
+        /usr/local/lib/sm-t280-wcn/wcn-loader.py --rollback \
+        > /run/sm-t280-wcn/stop.log 2>&1
+    eend $?
+}

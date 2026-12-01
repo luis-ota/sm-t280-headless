@@ -1,0 +1,8 @@
+#!/bin/sh
+# SSH to the tablet over USB networking (postmarketOS RNDIS: tablet is 172.16.42.1).
+# Override TABLET_USER / TABLET_HOST / TABLET_KEY as needed.
+set -eu
+exec ssh \
+    -o ConnectTimeout=10 \
+    -i "${TABLET_KEY:-$HOME/.ssh/id_ed25519}" \
+    "${TABLET_USER:-user}@${TABLET_HOST:-172.16.42.1}" "$@"

@@ -1,0 +1,6 @@
+# Linux 3.10 predates ambient capabilities; run the service with normal root capabilities.
+capabilities=""
+command_user="root:tailscale"
+firewall_mode="iptables"
+no_logs_no_support=yes
+rc_need="tablet-wifi dhcpcd"

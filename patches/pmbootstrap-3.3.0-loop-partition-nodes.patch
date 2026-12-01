@@ -1,0 +1,27 @@
+diff --git a/pmb/install/partition.py b/pmb/install/partition.py
+index d958bc1..78ecb27 100644
+--- a/pmb/install/partition.py
++++ b/pmb/install/partition.py
+@@ -3,6 +3,7 @@
+ from pathlib import Path
+ from pmb.helpers import logging
+ import os
++import stat
+ import time
+ import pmb.chroot
+ import pmb.config
+@@ -37,6 +38,14 @@ def partitions_mount(device: str, layout: PartitionLayout, disk: Path | None) ->
+ 
+     found = False
+     for i in range(tries):
++        # Docker does not run udev to populate its private /dev directory.
++        if disk.name.startswith("loop"):
++            for number in range(1, 5):
++                node = Path(f"{partition_prefix}{number}")
++                sysdev = Path("/sys/class/block") / node.name / "dev"
++                if not node.exists() and sysdev.exists():
++                    major, minor = map(int, sysdev.read_text().strip().split(":"))
++                    os.mknod(node, stat.S_IFBLK | 0o600, os.makedev(major, minor))
+         if os.path.exists(f"{partition_prefix}1"):
+             found = True
+             break

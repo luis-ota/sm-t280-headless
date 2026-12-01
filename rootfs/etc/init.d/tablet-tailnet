@@ -1,0 +1,21 @@
+#!/sbin/openrc-run
+
+name="Tablet Tailscale"
+description="Run Tailscale on the tablet's legacy kernel"
+command="/usr/sbin/tailscaled"
+command_args="--state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641 --no-logs-no-support"
+command_background="yes"
+pidfile="/run/tablet-tailnet.pid"
+output_log="/var/log/tablet-tailnet.log"
+error_log="/var/log/tablet-tailnet.log"
+export TS_DEBUG_FIREWALL_MODE="iptables"
+
+depend() {
+    need tablet-wifi dhcpcd
+}
+
+start_pre() {
+    checkpath --directory --mode 0700 --owner root:root /var/lib/tailscale
+    checkpath --directory --mode 0755 --owner root:root /run/tailscale
+    checkpath --file --mode 0600 --owner root:root /var/log/tablet-tailnet.log
+}

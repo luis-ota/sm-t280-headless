@@ -1,0 +1,6 @@
+#!/bin/sh
+# Keep local services usable without a graphical network manager.
+ip link set lo up
+if ! ip -4 address show dev lo | grep -q '127.0.0.1/8'; then
+    ip address add 127.0.0.1/8 dev lo
+fi

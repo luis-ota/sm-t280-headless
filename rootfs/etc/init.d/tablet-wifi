@@ -1,0 +1,21 @@
+#!/sbin/openrc-run
+
+name="Tablet Wi-Fi authentication"
+description="Connect the SC2331 wireless interface to the configured network"
+command="/usr/bin/chrt"
+command_args="-f 95 /sbin/wpa_supplicant -Dnl80211 -iwlan0 -c/etc/wpa_supplicant/wifi.conf"
+command_background="yes"
+pidfile="/run/tablet-wifi.pid"
+output_log="/var/log/tablet-wifi.log"
+error_log="/var/log/tablet-wifi.log"
+
+depend() {
+    need sm-t280-wcn
+    after bootmisc
+    before dhcpcd
+}
+
+start_pre() {
+    checkpath --file --mode 0600 --owner root:root /var/log/tablet-wifi.log
+    test -r /etc/wpa_supplicant/wifi.conf
+}

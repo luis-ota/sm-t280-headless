@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+# The legacy driver can deliver scan completion before recording its request.
+# Prioritizing the caller lets it record the request when command ACK wakes it.
+exec chrt -f 95 iw dev wlan0 scan "$@"
