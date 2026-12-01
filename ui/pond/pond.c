@@ -837,7 +837,15 @@ static void on_quit(int sig) {
     _exit(0);
 }
 
+/* Like Android's touch boost: wake the interactive governor before the first frame is needed. */
+static void boost(void) {
+    static int fd = -2;
+    if (fd == -2) fd = open("/sys/devices/system/cpu/cpufreq/interactive/boostpulse", O_WRONLY);
+    if (fd >= 0 && write(fd, "1", 1) < 0) { close(fd); fd = -1; }
+}
+
 static void touch_begin(int x, int y) {
+    boost();
     touch_down = 1;
     touch_start_x = press_x = x;
     touch_start_y = press_y = y;
@@ -1068,7 +1076,7 @@ int main(int argc, char **argv) {
         /* Slow work (stats, /proc scan) never runs while something is moving: it would cause frame spikes. */
         static double last_proc_scan;
         int had_input = (p[0].revents | p[1].revents | p[2].revents) & POLLIN;
-        if (t - last_stats > 1.0 && !animating && !had_input && !touch_down) {
+        if (t - last_stats > 2.0 && !animating && !had_input && !touch_down) {
             int old_wifi = wifi_bars;
             read_stats();
             if (old_wifi != wifi_bars) sheet_dirty = 1;
@@ -1104,9 +1112,17 @@ int main(int argc, char **argv) {
         if (!animating && (sheet_dirty & 1) && qs == 0) render_sheet(); /* pre-render while idle */
         if (mode == M_APP && zoom_t0 < 0 && !qs_over_app) { last_frame = t; continue; }
         if (!dirty) { last_frame = t; continue; }
-        if (home_dirty || t - wiggle_t0 < 0.6) { render_home(t); home_dirty = 0; }
+        double s0 = now_s();
+        int did_home = 0, did_sheet = sheet_dirty;
+        if (home_dirty || t - wiggle_t0 < 0.6) { render_home(t); home_dirty = 0; did_home = 1; }
+        double s1 = now_s();
         compose(t);
+        double s2 = now_s();
         present();
+        double s3 = now_s();
+        if (s3 - t > 0.06 && !did_home)
+            fprintf(stderr, "slow frame: pre=%.1f home=%.1f(%d) compose=%.1f(sheet_dirty=%d qs=%.2f) present=%.1f ms\n",
+                    (s0 - t) * 1000, (s1 - s0) * 1000, did_home, (s2 - s1) * 1000, did_sheet, qs, (s3 - s2) * 1000);
         dirty = 0;
         last_frame = t;
         /* frame timing: work per frame and interval between frames, p50/p99/max */
