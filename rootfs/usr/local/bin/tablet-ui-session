@@ -1,0 +1,12 @@
+#!/bin/sh
+# Touch UI session: fix panel colours, start Xorg for apps, then run the native pond home.
+set -u
+lib=/usr/local/lib/tablet-ui
+/usr/sbin/rc-service tablet-screen stop >/dev/null 2>&1 || true
+for pid in $(pidof Xorg); do kill "$pid"; done
+"$lib/pond" --swap-rgb
+/usr/bin/Xorg :0 -config /usr/local/etc/tablet-caster/xorg.conf -noreset -nolisten tcp -novtswitch -sharevts \
+    > /var/log/tablet-xorg.log 2>&1 < /dev/null &
+i=0
+while [ ! -S /tmp/.X11-unix/X0 ] && [ "$i" -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
+exec "$lib/pond"

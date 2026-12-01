@@ -1,0 +1,5 @@
+# Unprivileged desktop user that apps launched from pond run as.
+POND_USER="user"
+POND_UID="10000"
+POND_GID="10000"
+POND_HOME="/home/user"

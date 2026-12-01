@@ -1,0 +1,48 @@
+#!/bin/sh
+# Supplement node_exporter on Linux 3.10 without inventing sensor readings.
+set -eu
+export LC_ALL=C
+directory=${TEXTFILE_DIRECTORY:-/run/node-exporter/textfile}
+temporary=$(mktemp "$directory/.tablet-compat.XXXXXX")
+trap 'rm -f "$temporary"' EXIT HUP INT TERM
+
+{
+    printf '# HELP tablet_compat_metrics_generated_seconds Last successful compatibility collection.\n'
+    printf '# TYPE tablet_compat_metrics_generated_seconds gauge\n'
+    printf 'tablet_compat_metrics_generated_seconds %s\n' "$(date +%s)"
+    # statfs bypasses the vendor kernel's incompatible mountinfo format.
+    set -- $(stat -f -c '%S %b %f %a' /)
+    awk -v block="$1" -v total="$2" -v free="$3" -v available="$4" 'BEGIN {
+        print "# HELP tablet_root_filesystem_size_bytes Root filesystem size from statfs."
+        print "# TYPE tablet_root_filesystem_size_bytes gauge"
+        printf "tablet_root_filesystem_size_bytes %.0f\n", block * total
+        print "# HELP tablet_root_filesystem_free_bytes Root filesystem free space including reserved blocks."
+        print "# TYPE tablet_root_filesystem_free_bytes gauge"
+        printf "tablet_root_filesystem_free_bytes %.0f\n", block * free
+        print "# HELP tablet_root_filesystem_avail_bytes Root filesystem space available to unprivileged users."
+        print "# TYPE tablet_root_filesystem_avail_bytes gauge"
+        printf "tablet_root_filesystem_avail_bytes %.0f\n", block * available
+    }'
+    # current_now has vendor-specific units: deliberately do not export it.
+    for attribute in capacity temp voltage_now; do
+        value=$(cat "/sys/class/power_supply/battery/$attribute" 2>/dev/null) || continue
+        case "$value" in ''|*[!0-9-]*) continue ;; esac
+        case "$attribute" in
+            capacity) metric=tablet_battery_capacity_percent; divisor=1 ;;
+            temp) metric=tablet_battery_temperature_celsius; divisor=10 ;;
+            voltage_now) metric=tablet_battery_voltage_volts; divisor=1000000 ;;
+        esac
+        printf '# HELP %s Battery %s read from the vendor sysfs attribute and converted to the named unit.\n' "$metric" "$attribute"
+        printf '# TYPE %s gauge\n' "$metric"
+        awk -v metric="$metric" -v value="$value" -v divisor="$divisor" 'BEGIN {printf "%s %g\n", metric, value / divisor}'
+    done
+    status=$(cat /sys/class/power_supply/battery/status 2>/dev/null) || status=
+    case "$status" in
+        Charging|Discharging|Full|Unknown|'Not charging')
+            printf '# HELP tablet_battery_status_info Battery charging status as reported by the vendor driver.\n'
+            printf '# TYPE tablet_battery_status_info gauge\n'
+            printf 'tablet_battery_status_info{status="%s"} 1\n' "$status" ;;
+    esac
+} > "$temporary"
+chmod 0644 "$temporary"
+mv "$temporary" "$directory/tablet-compat.prom"

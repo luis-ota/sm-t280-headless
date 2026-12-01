@@ -1,0 +1,23 @@
+#!/sbin/openrc-run
+
+name="Tablet UI"
+description="Native touch home (pond) with Xorg for apps"
+command="/usr/local/bin/tablet-ui-session"
+supervisor="supervise-daemon"
+respawn_delay=3
+respawn_max=5
+respawn_period=120
+output_log="/var/log/tablet-ui.log"
+error_log="/var/log/tablet-ui.log"
+
+# Set POND_USER, POND_UID, POND_GID and POND_HOME in /etc/conf.d/tablet-ui.
+export POND_USER POND_UID POND_GID POND_HOME
+
+depend() {
+    after localmount msm-fb-refresher tablet-tailnet
+}
+
+stop_post() {
+    for pid in $(pidof Xorg); do kill "$pid"; done
+    return 0
+}

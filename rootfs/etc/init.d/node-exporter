@@ -1,0 +1,44 @@
+#!/sbin/openrc-run
+
+name="node_exporter"
+description="Prometheus node_exporter, reachable only over Tailscale"
+
+# Set listen_address in /etc/conf.d/node-exporter, e.g. "100.x.y.z:9100".
+: "${listen_address:=127.0.0.1:9100}"
+
+command="/usr/local/bin/node_exporter"
+command_args="--web.listen-address=${listen_address} \
+    --no-collector.pressure --no-collector.systemd --no-collector.zfs \
+    --no-collector.btrfs --no-collector.xfs --no-collector.nvme \
+    --collector.textfile.directory=/run/node-exporter/textfile"
+command_user="nobody:nobody"
+supervisor="supervise-daemon"
+# The Tailscale address only exists after tailscaled is up; keep retrying.
+respawn_delay=10
+respawn_max=0
+# Refresh compatibility metrics inside the existing exporter supervision.
+# No separate daemon or global cron maintenance is enabled.
+healthcheck_timer=60
+healthcheck_delay=60
+output_log="/var/log/node-exporter.log"
+error_log="/var/log/node-exporter.log"
+
+depend() {
+    need net
+    after tablet-tailnet
+}
+
+start_pre() {
+    checkpath --file --mode 0640 --owner nobody:nobody /var/log/node-exporter.log
+    checkpath --directory --mode 0755 --owner root:root /run/node-exporter
+    checkpath --directory --mode 0755 --owner root:root /run/node-exporter/textfile
+    /usr/local/bin/node-exporter-compat-metrics
+}
+
+healthcheck() {
+    # Collection failure must not restart an otherwise reachable exporter.
+    # Dashboards reject compatibility samples older than three minutes.
+    /usr/local/bin/node-exporter-compat-metrics || \
+        ewarn "Compatibility metrics collection failed; keeping the previous sample"
+    return 0
+}
